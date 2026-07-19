@@ -1,4 +1,5 @@
 import { RocketClient } from './rocket-client.js';
+import { audio } from './audio.js';
 
 const ONE = 10n ** 18n;
 const fmtPyr = (wei, dp = 2) => {
@@ -28,6 +29,7 @@ const MILESTONES = [
 const client = new RocketClient();
 let chain = { altitude: 0n, nextChest: 100n * ONE, chestPool: 0n, totalBurned: 0n, boostCount: 0n, chestCount: 0n };
 let haveState = false;
+let feedLive = false; // true after the first event backfill — only then do blips play
 const seenEvents = new Set();
 const $ = (id) => document.getElementById(id);
 
@@ -65,11 +67,14 @@ async function pollEvents() {
             seenEvents.add(key);
             if (e.type === 'boost') {
                 addFeed(`<b>${short(e.pilot)}</b> burned <b>${fmtPyr(e.amount)} PYR</b> → ${Math.floor(metres(e.altitude)).toLocaleString('en-US')} m`);
+                if (feedLive) audio.blip();
             } else {
                 addFeed(`🎁 <b>${short(e.pilot)}</b> cracked the ${Math.floor(metres(e.chestAt)).toLocaleString('en-US')} m chest — <b>+${fmtPyr(e.reward)} PYR</b>`, 'chest');
                 scene.celebrate();
+                if (feedLive) audio.chest();
             }
         }
+        feedLive = true;
     } catch (_) {}
 }
 
@@ -111,6 +116,15 @@ document.querySelectorAll('#quick [data-add]').forEach(b =>
     }));
 $('maxBtn').addEventListener('click', () => {
     $('amount').value = String(Math.floor(Number(client.balance / 10n ** 14n) / 1e4));
+});
+
+window.__audio = audio; // debug handle
+const muteBtn = $('muteBtn');
+muteBtn.textContent = audio.muted ? '🔇' : '🔊';
+muteBtn.addEventListener('click', () => {
+    audio.init();
+    audio.setMuted(!audio.muted);
+    muteBtn.textContent = audio.muted ? '🔇' : '🔊';
 });
 
 // ── Scene ───────────────────────────────────────────────────────
@@ -319,6 +333,7 @@ const scene = (() => {
 
         flame = Math.max(0, flame - 0.006);
         shake = Math.max(0, shake - 0.02);
+        audio.setThrust(flame + Math.min(0.35, climbing * 3));
 
         // HUD altitude
         $('altValue').innerHTML = Math.floor(dispAlt).toLocaleString('en-US') + ' <small>m</small>';
@@ -334,6 +349,7 @@ const scene = (() => {
         ignite(pyrAmount) {
             flame = Math.min(1, 0.4 + pyrAmount / 200);
             shake = 1;
+            audio.ignite(flame);
         },
         celebrate() {
             for (let i = 0; i < 90; i++) {
@@ -346,7 +362,8 @@ const scene = (() => {
 
 // ── Boot ────────────────────────────────────────────────────────
 if (client.cfg.ROCKET_ADDRESS === '0x0000000000000000000000000000000000000000') {
-    setStatus('Contract not deployed yet — set ROCKET_ADDRESS in rocket-client.js', 'err');
+    setStatus('🚀 T-minus soon — the rocket contract is not live on Elysium yet. Follow @VulcanForged for launch.', '');
+    $('connectBtn').disabled = true;
 } else {
     pollState(); pollEvents();
     setInterval(pollState, 4000);
