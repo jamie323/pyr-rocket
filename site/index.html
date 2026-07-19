@@ -87,7 +87,11 @@ button.ghost { background: transparent; color: var(--accent); border: 1px solid 
 #status.ok { color: var(--good); }
 .hint { font-size: 10px; color: var(--dim); text-align: center; margin-top: 8px; opacity: .75; }
 
+#muteBtn { position: fixed; z-index: 3; left: 16px; bottom: max(16px, env(safe-area-inset-bottom));
+  width: 42px; height: 42px; border-radius: 50%; font-size: 18px; padding: 0;
+  background: var(--panel); border: 1px solid var(--line); color: var(--text); }
 @media (max-width: 620px) {
+  #muteBtn { left: 10px; bottom: auto; top: 50%; }
   #feed { display: none; }
   #stats .stat:nth-child(n+4) { display: none; }
 }
@@ -110,6 +114,8 @@ button.ghost { background: transparent; color: var(--accent); border: 1px solid 
 </div>
 
 <div class="hud" id="feed"></div>
+
+<button id="muteBtn" title="Sound on/off" aria-label="Toggle sound">🔊</button>
 
 <div class="hud" id="dock">
   <div id="walletRow">
